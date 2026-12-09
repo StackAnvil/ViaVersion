@@ -17,11 +17,15 @@
  */
 package com.viaversion.viaversion.protocols.v26_3to26_4;
 
+import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.IntArrayTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.RegistryType;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
@@ -65,6 +69,7 @@ import com.viaversion.viaversion.util.ComponentUtil;
 import com.viaversion.viaversion.util.Rewritable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
@@ -185,13 +190,16 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             wrapper.write(Types.COMPONENT, ComponentUtil.plainToJson("This server requires encryption, which ViaVersion cannot translate for 26.4 clients."));
         });
 
-        // Compression is now only applied once the server tells the client to, so apply it right away
+        // Compression is now only applied once the server tells the client to, so apply it right away.
+        // Both packets have to be handled before the next one is decoded, which is already compressed.
         registerClientbound(State.LOGIN, ClientboundLoginPackets.LOGIN_COMPRESSION, wrapper -> {
             wrapper.passthrough(Types.VAR_INT); // Threshold
+            wrapper.send(Protocol26_3To26_4.class);
+            wrapper.cancel();
 
             final PacketWrapper applyOptions = wrapper.create(APPLY_OPTIONS);
             applyOptions.write(Types.BYTE, COMPRESSION_OPTION);
-            applyOptions.scheduleSend(Protocol26_3To26_4.class);
+            applyOptions.send(Protocol26_3To26_4.class);
         });
         cancelServerbound(State.LOGIN, OPTIONS_APPLIED);
 
@@ -263,6 +271,21 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         // 26.4 clients fail to load items without the dispense behaviors, and blocks fall back to empty sounds without the sound sets
         registryDataRewriter.addEntries("block_sound_set", registryDataRewriter.entriesFromTag(MAPPINGS.blockSoundSetRegistry()));
         registryDataRewriter.addEntries("dispense_behavior", registryDataRewriter.entriesFromTag(MAPPINGS.dispenseBehaviorRegistry()));
+        // 26.4 clients fail to load registries when built-in data refers to entries 26.3 servers do not send
+        for (final Map.Entry<String, Tag> registry : MAPPINGS.registryAdditions().entrySet()) {
+            registryDataRewriter.addEntries(registry.getKey(), registryDataRewriter.entriesFromTag((CompoundTag) registry.getValue()));
+        }
+
+        // Keep the server's contents for tags that only changed their name. Regeneration immunity was split out of
+        // ignores_poison_and_regen, so it gets the vanilla contents with the other new tags.
+        tagRewriter.renameTag(RegistryType.ENTITY, "freeze_immune_entity_types", "immune_to_freezing");
+        tagRewriter.renameTag(RegistryType.ENTITY, "ignores_poison_and_regen", "immune_to_poison");
+        for (final Map.Entry<String, Tag> registry : MAPPINGS.tagAdditions().entrySet()) {
+            final RegistryType type = RegistryType.getByKey(registry.getKey());
+            for (final Map.Entry<String, Tag> tag : ((CompoundTag) registry.getValue()).entrySet()) {
+                tagRewriter.addTagRaw(type, tag.getKey(), ((IntArrayTag) tag.getValue()).getValue().clone());
+            }
+        }
 
         super.onMappingDataLoaded();
     }

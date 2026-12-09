@@ -25,6 +25,8 @@ public final class MappingData26_4 extends MappingDataBase {
 
     private CompoundTag blockSoundSetRegistry;
     private CompoundTag dispenseBehaviorRegistry;
+    private CompoundTag registryAdditions;
+    private CompoundTag tagAdditions;
 
     public MappingData26_4() {
         super("26.3", "26.4");
@@ -34,6 +36,8 @@ public final class MappingData26_4 extends MappingDataBase {
     protected void loadExtras(final CompoundTag data) {
         blockSoundSetRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("block-sound-set-registry-26.4.nbt");
         dispenseBehaviorRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("dispense-behavior-registry-26.4.nbt");
+        registryAdditions = MappingDataLoader.INSTANCE.loadNBTFromFile("registry-additions-26.4.nbt");
+        tagAdditions = MappingDataLoader.INSTANCE.loadNBTFromFile("tag-additions-26.4.nbt");
     }
 
     public CompoundTag blockSoundSetRegistry() {
@@ -42,5 +46,19 @@ public final class MappingData26_4 extends MappingDataBase {
 
     public CompoundTag dispenseBehaviorRegistry() {
         return dispenseBehaviorRegistry;
+    }
+
+    /**
+     * Returns the entries 26.4 added to registries that 26.3 servers already send, keyed by registry.
+     */
+    public CompoundTag registryAdditions() {
+        return registryAdditions;
+    }
+
+    /**
+     * Returns the 26.4 contents of tags added in 26.4, keyed by registry, with 26.4 ids.
+     */
+    public CompoundTag tagAdditions() {
+        return tagAdditions;
     }
 }

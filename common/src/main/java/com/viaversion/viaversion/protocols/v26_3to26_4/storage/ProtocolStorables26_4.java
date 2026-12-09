@@ -18,20 +18,21 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.storage;
 
 import com.viaversion.viaversion.connection.ProtocolStorablesBase;
-import it.unimi.dsi.fastutil.ints.Int2FloatMap;
-import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 
 public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
 
-    // Head rotations are only sent separately before 26.4, the position sync packet now contains them
-    private final Int2FloatMap headRotations = new Int2FloatOpenHashMap();
+    // Head rotations are only sent separately before 26.4, the position sync packet now contains them.
+    // Stores float bits because the shaded jar excludes fastutil's float collections.
+    private final Int2IntMap headRotations = new Int2IntOpenHashMap();
 
     public void setHeadRotation(final int entityId, final float headRotation) {
-        headRotations.put(entityId, headRotation);
+        headRotations.put(entityId, Float.floatToRawIntBits(headRotation));
     }
 
     public float headRotation(final int entityId, final float fallback) {
-        return headRotations.getOrDefault(entityId, fallback);
+        return headRotations.containsKey(entityId) ? Float.intBitsToFloat(headRotations.get(entityId)) : fallback;
     }
 
     public void removeHeadRotation(final int entityId) {

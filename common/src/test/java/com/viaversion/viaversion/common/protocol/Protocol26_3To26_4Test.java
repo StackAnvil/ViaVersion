@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.common.protocol;
 
+import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.Holder;
@@ -157,6 +158,67 @@ class Protocol26_3To26_4Test extends PlatformTestBase {
         Assertions.assertNotNull(equippable);
         Assertions.assertEquals(1119, equippable.soundEvent().id(), "minecraft:intentionally_empty");
         Assertions.assertEquals(70, equippable.shearingSound().id(), "minecraft:item.armor.equip_generic");
+    }
+
+    @Test
+    void advancementsKeepEachPosition() throws Exception {
+        final ByteBuf output = clientbound(State.PLAY, ClientboundPackets26_3.UPDATE_ADVANCEMENTS, buf -> {
+            buf.writeBoolean(true); // Reset
+            Types.VAR_INT.writePrimitive(buf, 2);
+
+            Types.STRING.write(buf, "minecraft:story/root");
+            Types.OPTIONAL_STRING.write(buf, null);
+            buf.writeBoolean(true); // Display
+            Types.TRUSTED_TAG.write(buf, new StringTag("Title"));
+            Types.TRUSTED_TAG.write(buf, new StringTag("Description"));
+            Types.VAR_INT.writePrimitive(buf, 1); // Icon id
+            Types.VAR_INT.writePrimitive(buf, 1); // Icon amount
+            Types.VAR_INT.writePrimitive(buf, 0); // Added components
+            Types.VAR_INT.writePrimitive(buf, 0); // Removed components
+            Types.VAR_INT.writePrimitive(buf, 0); // Frame type
+            buf.writeInt(0); // Flags
+            Types.VAR_INT.writePrimitive(buf, 0); // Requirements
+            buf.writeBoolean(false); // Telemetry
+            buf.writeFloat(1.5F).writeFloat(2.5F);
+
+            Types.STRING.write(buf, "minecraft:story/mine_stone");
+            Types.OPTIONAL_STRING.write(buf, "minecraft:story/root");
+            buf.writeBoolean(false); // No display
+            Types.VAR_INT.writePrimitive(buf, 0); // Requirements
+            buf.writeBoolean(false); // Telemetry
+            buf.writeFloat(3F).writeFloat(4F);
+
+            Types.VAR_INT.writePrimitive(buf, 0); // Removed
+            Types.VAR_INT.writePrimitive(buf, 0); // Progress
+            buf.writeBoolean(false); // Show advancements
+        });
+
+        Assertions.assertTrue(output.readBoolean());
+        Assertions.assertEquals(2, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertEquals("minecraft:story/root", Types.STRING.read(output));
+        Assertions.assertNull(Types.OPTIONAL_STRING.read(output));
+        Assertions.assertTrue(output.readBoolean());
+        Types.TRUSTED_TAG.read(output);
+        Types.TRUSTED_TAG.read(output);
+        Types.VAR_INT.readPrimitive(output); // Icon id
+        Assertions.assertEquals(1, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertEquals(0, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertEquals(0, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertEquals(0, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertEquals(0, output.readInt());
+        Assertions.assertEquals(0, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertFalse(output.readBoolean());
+        Assertions.assertEquals(1.5F, output.readFloat(), "first x");
+        Assertions.assertEquals(2.5F, output.readFloat(), "first y");
+
+        Assertions.assertEquals("minecraft:story/mine_stone", Types.STRING.read(output));
+        Assertions.assertEquals("minecraft:story/root", Types.OPTIONAL_STRING.read(output));
+        Assertions.assertFalse(output.readBoolean());
+        Assertions.assertEquals(0, Types.VAR_INT.readPrimitive(output));
+        Assertions.assertFalse(output.readBoolean());
+        Assertions.assertEquals(3F, output.readFloat(), "second x");
+        Assertions.assertEquals(4F, output.readFloat(), "second y");
+        Assertions.assertEquals(3, output.readableBytes(), "removed, progress and show flag");
     }
 
     private ByteBuf clientbound(final State state, final PacketType type, final Consumer<ByteBuf> writer) throws Exception {
