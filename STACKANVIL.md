@@ -12,7 +12,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.StackAnvil.ViaVersion:viaversion-common:v5.12.4-stackanvil.1")
+    implementation("com.github.StackAnvil.ViaVersion:viaversion-common:v5.12.4-stackanvil.2")
 }
 ```
 
